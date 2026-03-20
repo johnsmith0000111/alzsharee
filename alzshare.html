@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>ALZSHARE - Instant WiFi Share</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+        
+        :root {
+            --primary: #6d28d9;
+            --sidebar-width: 18rem;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #0a0a0a;
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        textarea, input {
+            font-size: clamp(1rem, 4vw, 1.125rem);
+        }
+        
+        h1 {
+            font-size: clamp(2.5rem, 8vw, 3.75rem);
+        }
+        
+        /* Mobile sidebar */
+        #sidebar {
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        @media (max-width: 1023px) {
+            #sidebar {
+                transform: translateX(-100%);
+                position: fixed;
+                top: 4.5rem;
+                left: 0;
+                height: calc(100vh - 4.5rem);
+                z-index: 40;
+                width: 85%;
+                max-width: 320px;
+            }
+            
+            #sidebar.open {
+                transform: translateX(0);
+            }
+            
+            #overlay {
+                transition: opacity 0.3s ease;
+            }
+            
+            .right-sidebar {
+                display: none;
+            }
+        }
+        
+        @media (min-width: 1024px) {
+            #sidebar {
+                width: var(--sidebar-width);
+                position: sticky;
+                top: 4.5rem;
+                height: calc(100vh - 4.5rem);
+            }
+            
+            #main-content {
+                margin-left: var(--sidebar-width);
+            }
+        }
+        
+        /* Zoom / input fix */
+        input, textarea, [contenteditable] {
+            font-size: 16px;          /* Prevents iOS auto-zoom */
+            -webkit-text-size-adjust: 100%;
+        }
+        
+        /* Shine effect */
+        .save-btn {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .save-btn::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 40%;
+            height: 300%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transform: skewX(-25deg);
+            animation: shine 5s infinite;
+        }
+        
+        @keyframes shine {
+            0% { transform: translateX(-150%) skewX(-25deg); }
+            20% { transform: translateX(300%) skewX(-25deg); }
+            100% { transform: translateX(300%) skewX(-25deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-50">
+        <div class="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button id="menu-btn" class="lg:hidden text-2xl focus:outline-none">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 bg-violet-600 rounded-xl flex items-center justify-center text-3xl font-bold shadow-md">A</div>
+                    <span class="text-2xl sm:text-3xl font-bold tracking-tight">ALZ<span class="text-violet-400">SHARE</span></span>
+                    <span class="text-xs bg-emerald-600 px-2 py-0.5 rounded font-medium ml-1">VIP</span>
+                </div>
+            </div>
+
+            <div class="hidden lg:flex items-center gap-6 text-sm font-medium">
+                <a href="#" onclick="showHowItWorks()" class="hover:text-violet-400 transition">How it works</a>
+                <a href="#" class="hover:text-violet-400 transition">Download App</a>
+                <a href="#" class="hover:text-violet-400 transition">Upgrade to Pro</a>
+                <a href="#" class="hover:text-violet-400 transition">Feedback</a>
+                <button onclick="fakeLogin()" class="bg-white text-zinc-900 px-6 py-2.5 rounded-xl font-semibold hover:bg-violet-200 transition">
+                    Login / Register
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Overlay for mobile menu -->
+    <div id="overlay" class="fixed inset-0 bg-black/60 z-30 hidden" onclick="closeSidebar()"></div>
+
+    <div class="flex min-h-[calc(100vh-4.5rem)]">
+        <!-- Left Sidebar -->
+        <aside id="sidebar" class="bg-zinc-900 border-r border-zinc-800 overflow-y-auto">
+            <div class="p-5 flex flex-col h-full">
+                <div class="space-y-3 mb-10">
+                    <div onclick="switchMode(0)" id="tab-text" class="tab flex items-center gap-4 p-4 rounded-2xl cursor-pointer hover:bg-zinc-800 transition tab-active">
+                        <i class="fa-solid fa-file-lines text-2xl text-violet-400"></i>
+                        <span class="font-semibold text-lg">Text</span>
+                    </div>
+                    <div onclick="switchMode(1)" id="tab-files" class="tab flex items-center gap-4 p-4 rounded-2xl cursor-pointer hover:bg-zinc-800 transition">
+                        <i class="fa-solid fa-file-arrow-up text-2xl text-emerald-400"></i>
+                        <span class="font-semibold text-lg">Files</span>
+                    </div>
+                </div>
+
+                <div class="mt-auto">
+                    <div class="bg-zinc-800/60 rounded-2xl p-5 text-center">
+                        <div class="flex justify-center gap-5 text-3xl mb-4">
+                            <i class="fa-solid fa-lock text-emerald-400"></i>
+                            <i class="fa-solid fa-wifi text-violet-400"></i>
+                        </div>
+                        <p class="font-semibold">SECURE • LOCAL</p>
+                        <p class="text-sm text-zinc-400 mt-1">End-to-End Encrypted<br>Only same WiFi</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-10 overflow-auto">
+            
+            <!-- Text Mode -->
+            <div id="text-mode">
+                <div class="max-w-4xl mx-auto">
+                    <div class="flex items-center gap-4 mb-8">
+                        <div class="w-12 h-12 bg-violet-600/20 rounded-2xl flex items-center justify-center">
+                            <i class="fa-solid fa-file-lines text-3xl text-violet-400"></i>
+                        </div>
+                        <h1 class="font-bold tracking-tight">Text</h1>
+                    </div>
+
+                    <div class="bg-zinc-900 rounded-3xl p-6 sm:p-8 border border-zinc-700 shadow-2xl">
+                        <textarea id="text-input" rows="12" class="w-full bg-transparent text-lg placeholder-zinc-500 focus:outline-none resize-y min-h-[180px] sm:min-h-[300px]"
+                            placeholder="Type something..."></textarea>
+
+                        <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mt-6">
+                            <div class="text-sm text-zinc-500 flex items-center gap-2">
+                                <i class="fa-solid fa-lock"></i>
+                                <span>256-bit AES Encrypted</span>
+                            </div>
+                            <button onclick="saveText()" class="save-btn bg-violet-600 hover:bg-violet-700 px-8 py-4 rounded-2xl font-semibold text-lg flex items-center gap-3 transition active:scale-95 w-full sm:w-auto">
+                                <span>Save & Share</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-10">
+                        <h3 class="text-sm font-medium text-zinc-400 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-share-nodes"></i> ACTIVE SHARES
+                        </h3>
+                        <div id="active-shares" class="space-y-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Files Mode -->
+            <div id="files-mode" class="hidden">
+                <div class="max-w-4xl mx-auto">
+                    <div class="flex items-center gap-4 mb-8">
+                        <div class="w-12 h-12 bg-emerald-600/20 rounded-2xl flex items-center justify-center">
+                            <i class="fa-solid fa-file-arrow-up text-3xl text-emerald-400"></i>
+                        </div>
+                        <h1 class="font-bold tracking-tight">Files</h1>
+                    </div>
+
+                    <div id="drop-zone" class="border-2 border-dashed border-zinc-600 hover:border-violet-500 rounded-3xl p-10 sm:p-16 text-center transition cursor-pointer">
+                        <i class="fa-solid fa-cloud-arrow-up text-6xl text-zinc-500 mb-6"></i>
+                        <p class="text-xl sm:text-2xl font-medium mb-2">Drop files here</p>
+                        <p class="text-zinc-400">or click to browse • Max 500MB per file</p>
+                        <input type="file" id="file-input" class="hidden" multiple>
+                    </div>
+
+                    <div id="upload-progress" class="hidden mt-8 bg-zinc-900 rounded-3xl p-6">
+                        <div class="flex justify-between text-sm mb-3">
+                            <span id="file-name">example.jpg</span>
+                            <span id="progress-text">0%</span>
+                        </div>
+                        <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                            <div id="progress-bar" class="h-full bg-gradient-to-r from-violet-500 to-emerald-500 w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+
+                    <button onclick="document.getElementById('file-input').click()" class="mt-8 w-full py-5 bg-white text-zinc-900 rounded-2xl font-semibold text-lg active:scale-95 transition">
+                        Select Files
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar (How to use + Join) - hidden on mobile -->
+        <aside class="right-sidebar hidden lg:block w-80 bg-zinc-900 border-l border-zinc-800 p-6">
+            <div class="text-sm uppercase tracking-wider text-violet-300 mb-6">How to use</div>
+            <div class="space-y-6">
+                <div class="flex gap-4">
+                    <div class="w-9 h-9 rounded-xl bg-zinc-800 flex items-center justify-center text-lg font-bold flex-shrink-0">1</div>
+                    <div>
+                        <p class="font-semibold">Type or upload</p>
+                        <p class="text-sm text-zinc-400">Anything instantly</p>
+                    </div>
+                </div>
+                <div class="flex gap-4">
+                    <div class="w-9 h-9 rounded-xl bg-zinc-800 flex items-center justify-center text-lg font-bold flex-shrink-0">2</div>
+                    <div>
+                        <p class="font-semibold">Get unique code</p>
+                        <p class="text-sm text-zinc-400">6 characters • No internet needed</p>
+                    </div>
+                </div>
+                <div class="flex gap-4">
+                    <div class="w-9 h-9 rounded-xl bg-zinc-800 flex items-center justify-center text-lg font-bold flex-shrink-0">3</div>
+                    <div>
+                        <p class="font-semibold">Share code</p>
+                        <p class="text-sm text-zinc-400">Friends open ALZSHARE on same WiFi & join</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-10">
+                <p class="text-sm font-medium mb-3">Join someone else's share</p>
+                <div class="flex gap-2">
+                    <input id="join-code" type="text" maxlength="6" placeholder="ABC123" class="flex-1 bg-zinc-800 text-center font-mono text-2xl tracking-widest rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    <button onclick="joinShare()" class="bg-emerald-600 hover:bg-emerald-700 px-6 rounded-xl font-semibold transition">JOIN</button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="success-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 px-4">
+        <div class="bg-zinc-900 rounded-3xl max-w-md w-full p-8 text-center animate-[pop_0.4s_cubic-bezier(0.34,1.56,0.64,1)]">
+            <div class="w-20 h-20 mx-auto mb-6 bg-emerald-500/10 rounded-full flex items-center justify-center text-5xl">🎉</div>
+            <h2 class="text-3xl font-bold mb-3">Shared Successfully!</h2>
+            <p class="text-zinc-400 mb-8">Friends on same WiFi can join now</p>
+
+            <div class="bg-zinc-800 rounded-2xl p-6 mb-8">
+                <div class="text-xs text-emerald-400 mb-2 uppercase tracking-wider">Your Code</div>
+                <div id="share-code" class="font-mono text-5xl font-bold tracking-[10px] text-violet-300"></div>
+            </div>
+
+            <div class="flex gap-4">
+                <button onclick="copyCode()" class="flex-1 py-4 border border-zinc-600 hover:border-white rounded-2xl transition">
+                    <i class="fa-solid fa-copy mr-2"></i>Copy
+                </button>
+                <button onclick="closeModal()" class="flex-1 py-4 bg-violet-600 hover:bg-violet-700 rounded-2xl font-semibold transition">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 0;
+        let shares = [];
+
+        // Mobile menu
+        const menuBtn = document.getElementById('menu-btn');
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+
+        menuBtn.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('hidden');
+        });
+
+        function closeSidebar() {
+            sidebar.classList.remove('open');
+            overlay.classList.add('hidden');
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            document.getElementById('text-mode').classList.toggle('hidden', mode !== 0);
+            document.getElementById('files-mode').classList.toggle('hidden', mode !== 1);
+
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('tab-active', 'bg-zinc-800'));
+            document.getElementById(mode === 0 ? 'tab-text' : 'tab-files').classList.add('tab-active', 'bg-zinc-800');
+
+            if (window.innerWidth < 1024) closeSidebar();
+        }
+
+        function generateCode() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        function saveText() {
+            const input = document.getElementById('text-input');
+            const text = input.value.trim();
+            if (!text) {
+                input.classList.add('ring-2', 'ring-red-500');
+                setTimeout(() => input.classList.remove('ring-2', 'ring-red-500'), 1000);
+                return;
+            }
+
+            const code = generateCode();
+            shares.push({ code, type: 'text', preview: text.substring(0, 100) + (text.length > 100 ? '...' : ''), full: text });
+            renderShares();
+            showSuccessModal(code);
+            input.value = '';
+        }
+
+        function renderShares() {
+            const container = document.getElementById('active-shares');
+            container.innerHTML = shares.length === 0 
+                ? '<div class="text-center py-8 text-zinc-500">No active shares yet</div>'
+                : shares.map(s => `
+                    <div onclick="alert('Code: ${s.code}\\n\\n${s.type === 'text' ? s.full : s.preview}')" 
+                         class="bg-zinc-800 rounded-2xl p-5 flex items-center gap-4 cursor-pointer hover:bg-zinc-700 transition">
+                        <div class="w-12 h-12 bg-zinc-700 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid fa-${s.type === 'text' ? 'file-lines' : 'file'} text-${s.type === 'text' ? 'violet' : 'emerald'}-400"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-mono text-sm text-emerald-400">${s.code}</div>
+                            <div class="text-sm truncate">${s.preview}</div>
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        function showSuccessModal(code) {
+            document.getElementById('share-code').textContent = code;
+            document.getElementById('success-modal').classList.remove('hidden');
+            document.getElementById('success-modal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('success-modal').classList.add('hidden');
+            document.getElementById('success-modal').classList.remove('flex');
+        }
+
+        function copyCode() {
+            const code = document.getElementById('share-code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                alert('Code copied!');
+            });
+        }
+
+        function joinShare() {
+            const code = document.getElementById('join-code').value.trim().toUpperCase();
+            if (shares.some(s => s.code === code)) {
+                alert(`Joined share ${code} successfully!`);
+            } else {
+                alert(`No share found with code ${code}`);
+            }
+            document.getElementById('join-code').value = '';
+        }
+
+        function fakeLogin() {
+            alert('VIP account activated! Unlimited shares unlocked.');
+        }
+
+        function showHowItWorks() {
+            alert('ALZSHARE works only on same WiFi network.\nNo internet needed.\n100% local & encrypted.');
+        }
+
+        // File simulation
+        document.getElementById('drop-zone').addEventListener('click', () => document.getElementById('file-input').click());
+
+        document.getElementById('drop-zone').addEventListener('dragover', e => {
+            e.preventDefault();
+            e.currentTarget.classList.add('border-violet-500', 'bg-violet-950/30');
+        });
+
+        document.getElementById('drop-zone').addEventListener('dragleave', e => {
+            e.currentTarget.classList.remove('border-violet-500', 'bg-violet-950/30');
+        });
+
+        document.getElementById('drop-zone').addEventListener('drop', e => {
+            e.preventDefault();
+            e.currentTarget.classList.remove('border-violet-500', 'bg-violet-950/30');
+            simulateUpload();
+        });
+
+        function simulateUpload() {
+            const progressDiv = document.getElementById('upload-progress');
+            const bar = document.getElementById('progress-bar');
+            const text = document.getElementById('progress-text');
+            progressDiv.classList.remove('hidden');
+
+            let p = 0;
+            const int = setInterval(() => {
+                p += Math.random() * 18 + 5;
+                if (p >= 100) {
+                    p = 100;
+                    clearInterval(int);
+                    setTimeout(() => {
+                        const code = generateCode();
+                        shares.push({ code, type: 'file', preview: 'file uploaded (demo)' });
+                        renderShares();
+                        showSuccessModal(code);
+                        progressDiv.classList.add('hidden');
+                        bar.style.width = '0%';
+                    }, 600);
+                }
+                bar.style.width = p + '%';
+                text.textContent = Math.floor(p) + '%';
+            }, 120);
+        }
+
+        // Init
+        switchMode(0);
+        renderShares();
+
+        // Demo share
+        setTimeout(() => {
+            shares.push({ code: "ALZ777", type: "text", preview: "Hello from Karachi! Testing ALZSHARE...", full: "Hello from Karachi! Testing ALZSHARE on same WiFi network." });
+            renderShares();
+        }, 800);
+    </script>
+</body>
+</html>
